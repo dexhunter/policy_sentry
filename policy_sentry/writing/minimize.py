@@ -77,9 +77,19 @@ def minimize_statement_actions(
 
     desired_actions = [x.lower() for x in desired_actions]
     desired_services = {f"{action.split(':')[0]}:" for action in desired_actions}
+    service_prefixes = tuple(desired_services)
     filtered_actions = {
-        action for action in all_actions if any(action.startswith(service) for service in desired_services)
+        action
+        for action in all_actions
+        if (
+            action.startswith(service_prefixes)
+            if type(action) is str
+            else any(action.startswith(service) for service in desired_services)
+        )
     }
+    desired_membership = (
+        set(desired_actions) if all(type(action) is str for action in desired_actions) else desired_actions
+    )
 
     denied_prefixes = get_denied_prefixes_from_desired(desired_actions, filtered_actions)
     for action in desired_actions:
@@ -90,13 +100,14 @@ def minimize_statement_actions(
 
         found_prefix = False
         prefixes = _get_prefixes_for_action(action)
+        service_length = len(prefixes[0])
         for prefix in prefixes:
-            permission = prefix.split(":")[1]
+            permission = prefix[service_length:]
             if check_min_permission_length(permission, minchars=minchars):
                 continue
             # If the action name is not empty
             if prefix not in denied_prefixes and permission:
-                minimized_actions.add(prefix if prefix in desired_actions else f"{prefix}*")
+                minimized_actions.add(prefix if prefix in desired_membership else f"{prefix}*")
                 found_prefix = True
                 break
 
